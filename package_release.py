@@ -19,6 +19,7 @@ def build(out):
         "upstream/pstack/LICENSE",
         "upstream/pstack/upstream.lock",
         "tests/test_install.py",
+        "tests/test_community.py",
         "tests/test_lifecycle.py",
         "tests/test_harness_check.py",
         "tests/test_orchestration.py",

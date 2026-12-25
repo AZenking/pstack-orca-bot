@@ -73,9 +73,76 @@ def copy_folder(source, dest, merge=False):
     )
 
 
+REMOTE = "https://github.com/AZenking/pstack-orca-bot.git"
+ROLES = ("implementer", "reviewer", "investigator")
+
+
+def model_catalog():
+    cli = os.getenv("ORCA_CLI_COMMAND") or ("orca-ide" if sys.platform.startswith("linux") else "orca")
+    result = subprocess.run(
+        [cli, "agent", "models", "--json"], capture_output=True, text=True, check=True, timeout=60
+    )
+    data = json.loads(result.stdout)
+    check(data.get("ok"), "Orca 不能列出模型")
+    return sorted(
+        {
+            group["agent"] + "/" + model["id"]
+            for group in data["result"]
+            for model in group.get("models", [])
+            if model.get("id")
+        }
+    )
+
+
+def configure(config, options):
+    capacity = options.get("capacity")
+    selected = {r: options[r] for r in ROLES if options.get(r) is not None}
+    check(capacity is not None or selected, "请指定并发或角色")
+    check(capacity is None or capacity > 0, "并发必须为正整数")
+    if set(selected.values()) - {"auto"}:
+        check(set(selected.values()) <= set(model_catalog()) | {"auto"}, "所选模型不在本机可用列表")
+    data = json.loads(config.read_text())
+    if capacity is not None:
+        data["capacity"] = capacity
+    data["roles"].update(selected)
+    with tempfile.TemporaryDirectory(dir=config.parent) as tmp:
+        staged = Path(tmp) / "config.json"
+        staged.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        staged.replace(config)
+    return json.dumps({k: data[k] for k in ("capacity", "roles")}, ensure_ascii=False)
+
+
+def revision():
+    if not (ROOT / ".git").exists():
+        return None
+    return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+
+
+def shared_skill(skill):
+    expected = ROOT / "share/skills/pstack-orca"
+    if set(hashes(skill)) != {"SKILL.md"}:
+        return False
+
+    allowed = set((expected / "SKILL.md").read_text().split("---\n")[1].splitlines())
+
+    def body(folder):
+        text = (folder / "SKILL.md").read_text().strip()
+        if text.startswith("---\n"):
+            header, sep, body = text[4:].partition("\n---\n")
+            check(
+                sep and all(line in allowed for line in header.splitlines()),
+                "Skill 元数据已修改",
+            )
+            return body.strip()
+        return text
+
+    return body(skill) == body(expected)
+
+
 def assemble(dest):
     verify()
     copy_folder(ROOT / "runtime", dest)
+    shutil.copyfile(ROOT / "manage.py", dest / "manage.py")
     copy_folder(UP / "skills", dest / "skills")
     copy_folder(UP / "overrides", dest / "skills", merge=True)
     for name in EXECUTABLES:
@@ -94,11 +161,17 @@ def intact(kit):
     return files
 
 
-def apply(op, bot, name=None, replace=False):
+def apply(op, bot, name=None, replace=False, options=None):
     check(not bot.is_symlink() and bot.is_dir(), "请指定真实存在的 Orca Bot 目录")
     bot = bot.resolve()
     check(
-        bot != Path.home() and bot != ROOT and ROOT not in bot.parents and bot not in ROOT.parents,
+        bot != Path.home()
+        and bot != ROOT
+        and ROOT not in bot.parents
+        and (
+            bot not in ROOT.parents
+            or (ROOT == bot / ".pstack" and op in ("doctor", "configure", "uninstall", "check-update"))
+        ),
         "目标不能是主目录或源码目录",
     )
     local = bot / ".pstack-local"
@@ -154,12 +227,22 @@ def apply(op, bot, name=None, replace=False):
             check=True,
         )
         return "安装文件与本机配置可读取"
+    if op == "check-update":
+        check(not (local / "install.json").is_symlink(), "链接安装记录")
+        installed = json.loads((local / "install.json").read_text()).get("revision")
+        latest = subprocess.check_output(
+            ["git", "ls-remote", "--exit-code", REMOTE, "refs/heads/main"],
+            text=True,
+            timeout=45,
+            env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+        ).split()[0]
+        return json.dumps(dict(installed=installed, latest=latest, current=installed == latest))
     if op == "install" and not kit.exists():
         check(
             replace or soul.read_text().strip() == (ROOT / "share/SOUL.md").read_text().strip(),
             "已有 SOUL.md，核对后显式传 --replace-soul 才会备份并更换",
         )
-    if op != "uninstall":
+    if op not in ("uninstall", "configure"):
         verify()
     local.mkdir(mode=0o700, exist_ok=True)
     check(
@@ -212,9 +295,11 @@ def apply(op, bot, name=None, replace=False):
                 "已有 SOUL.md，核对后显式传 --replace-soul 才会备份并更换",
             )
             check(
-                not skill.exists() or hashes(skill) == hashes(ROOT / "share/skills/pstack-orca"),
+                not skill.exists() or shared_skill(skill),
                 "已有同名自定义 Skill",
             )
+        if op == "configure":
+            return configure(config, options or {})
         with tempfile.TemporaryDirectory(dir=local) as tmp:
             stage = Path(tmp)
             if op != "uninstall":
@@ -230,6 +315,7 @@ def apply(op, bot, name=None, replace=False):
                     if not (local / "trial.csv").exists():
                         shutil.copyfile(stage / "kit/trial-template.csv", local / "trial.csv")
                 meta = dict(
+                    revision=revision(),
                     soul=digest(stage / "soul"),
                     skill=hashes(stage / "skill"),
                     backup=digest(backup),
@@ -271,15 +357,30 @@ def main():
     sub = parser.add_subparsers(dest="op", required=True)
     sub.add_parser("verify")
     sub.add_parser("export").add_argument("--out", required=True, type=Path)
-    for action in ("install", "upgrade", "doctor", "uninstall", "watchdog-command"):
+    sub.add_parser("models")
+    for action in (
+        "configure",
+        "check-update",
+        "install",
+        "upgrade",
+        "doctor",
+        "uninstall",
+        "watchdog-command",
+    ):
         p = sub.add_parser(action)
         p.add_argument("--bot-dir", type=Path, required=True)
+        if action == "configure":
+            p.add_argument("--capacity", type=int)
+            for role in ROLES:
+                p.add_argument("--" + role)
         if action == "install":
             p.add_argument("--name", required=True)
             p.add_argument("--replace-soul", action="store_true")
     args = parser.parse_args()
     if args.op == "verify":
         print(json.dumps(verify(), indent=2))
+    elif args.op == "models":
+        print(json.dumps(model_catalog(), ensure_ascii=False))
     elif args.op == "export":
         verify()
         check(not args.out.exists() and ROOT not in args.out.resolve().parents, "请选择仓库外的新目录")
@@ -288,7 +389,11 @@ def main():
     else:
         print(
             apply(
-                args.op, args.bot_dir, getattr(args, "name", None), getattr(args, "replace_soul", False)
+                args.op,
+                args.bot_dir,
+                getattr(args, "name", None),
+                getattr(args, "replace_soul", False),
+                vars(args),
             )
         )
 
@@ -296,5 +401,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as exc:
+    except (ValueError, KeyError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
         sys.exit(str(exc))
