@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/backnotprop/pstack.git",
+  "commit": "a1940ee2ebf6759bf801878b114f895d40dd0e50",
+  "version": "0.15.51",
+  "skills": 60,
+  "playbooks": 22,
+  "files": 665,
+  "tree": "525c216010914493b02e41efa0bbe5366ed94a3a742d4351459338050b0f04a2",
+  "digest": "sorted relative path TAB sha256 LF under skills",
+  "overrides": {
+    "setup-pstack/SKILL.md": "aa2520888f826775f55ca99d8a3bee7ae85259cda7b275cf711e5b9c6c322572",
+    "setup-pstack/agents/openai.yaml": "864eea607bc3f74743ad22d9310daf383b8c248b43850a1f15da29af1473d9c1"
+  },
+  "licenseSha256": "bc957ca6bee02792566a1a028d105e02e247c6e77cf057061674273da77b200e"
+}

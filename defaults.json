@@ -1,0 +1,10 @@
+{
+  "capacity": 2,
+  "qaBot": null,
+  "jenkinsBot": null,
+  "roles": {
+    "implementer": "auto",
+    "reviewer": "auto",
+    "investigator": "auto"
+  }
+}

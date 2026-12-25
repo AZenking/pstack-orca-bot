@@ -1,0 +1,22 @@
+{
+  "defaults": "7b895dee0583df370bfda8064584e3531b1ee1653e2d9a7828072ea6fa686edc",
+  "runtime": {
+    "HANDOFF.md": "a9449f961cf737208dfdb29198f9e651f528f40f6186990e636888c71a8dc130",
+    "README.md": "cbb6acfa649fbb2af638086fe3eba6464480e3ed133632f668216b6eba3a0da8",
+    "model-routing.md": "d4ebb2ec08b76830bc0d44ee7d73aa1e68809e02f77a4d7741ffbd2b373109e0",
+    "scripts/checkpoint.py": "d46fd0bc682318c83c55bbd20d2cf2e6009c185c53ccb558b9acb7eb653e2044",
+    "scripts/harness_check.py": "ea1ca51830a77fd1684c57d8aa2baa9f2b31aa8f15e2542a1395158bb5653386",
+    "scripts/lifecycle.py": "32dcd169b50074e6b0f60ffac778cb9e026ccdebb8ebfe70508a848fbb3e827a",
+    "scripts/orchestrator.py": "f2da8eee503a5fc9b74688cc16516e84ce61fb14d7a28f947efefcde50a01aab",
+    "scripts/receipts.py": "2946772492f5be3ed9f6ba637f47e65e10de826ece115bcef9f035d40cf2a763",
+    "scripts/scheduler.py": "871faed15d27431c214efd88cd668e3b0d512565399a6e54a0c37f23bd5c818e",
+    "scripts/settings.py": "3ddb682b09dc4e5c42037edfc426786e0b155a285278353f3444a6e452448eea",
+    "scripts/trial.py": "5fbe6db41c57ece8512c456f9e676693a75ddde78a5f354147bc16ce80bbe461",
+    "scripts/watchdog.py": "e2e9e1bae064035d52fc8b99ab796fe8b9d362f3f4abb071f39f701e2f0c7291",
+    "trial-template.csv": "b87148e4484cbe40e31ef333022bdfb3e4aa4c02753e908f81c58e05cb3650cb"
+  },
+  "share": {
+    "SOUL.md": "66ef628fce3e7ee0aeb34256e7a220591a67aa29ef99d9fa4b286859de15d8ab",
+    "skills/pstack-orca/SKILL.md": "3f63d745c94715b8dada4f54c30fe77b9b16311cf547819c0cd674abe46838ed"
+  }
+}
